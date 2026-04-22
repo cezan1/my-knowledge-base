@@ -13,6 +13,7 @@ type UploadDocumentCommand struct {
 	FileSize  int64
 	FilePath  string
 	Content   string
+	Source    string
 }
 
 type UploadDocumentResult struct {
@@ -22,12 +23,21 @@ type UploadDocumentResult struct {
 
 type UploadDocumentUseCase struct {
 	documentRepository DocumentRepository
+	fileStorage        FileStorage
+	contentExtractor   ContentExtractor
 	eventPublisher     shared.DomainEventPublisher
 }
 
-func NewUploadDocumentUseCase(documentRepository DocumentRepository, eventPublisher shared.DomainEventPublisher) *UploadDocumentUseCase {
+func NewUploadDocumentUseCase(
+	documentRepository DocumentRepository,
+	fileStorage FileStorage,
+	contentExtractor ContentExtractor,
+	eventPublisher shared.DomainEventPublisher,
+) *UploadDocumentUseCase {
 	return &UploadDocumentUseCase{
 		documentRepository: documentRepository,
+		fileStorage:        fileStorage,
+		contentExtractor:   contentExtractor,
 		eventPublisher:     eventPublisher,
 	}
 }
@@ -53,6 +63,8 @@ func (uc *UploadDocumentUseCase) Execute(cmd UploadDocumentCommand) (shared.Resu
 		return shared.Err[UploadDocumentResult, document.DocumentError](&document.DocumentNotFoundError{}), err
 	}
 
+	source := document.DocumentSourceFromValueOrDefault(cmd.Source)
+
 	newDoc := document.DocumentCreate(
 		user.UserIdFromValue(cmd.UserID),
 		name,
@@ -60,6 +72,7 @@ func (uc *UploadDocumentUseCase) Execute(cmd UploadDocumentCommand) (shared.Resu
 		size,
 		path,
 		document.DocumentContentFromValue(cmd.Content),
+		source,
 	)
 
 	err = uc.documentRepository.Save(newDoc)

@@ -10,6 +10,7 @@ type Message struct {
 	role           MessageRole
 	content        MessageContent
 	citations      []Citation
+	useModel       string
 	createdAt      shared.DateTime
 }
 
@@ -19,17 +20,19 @@ type MessageData struct {
 	Role           string
 	Content        string
 	Citations      []string
+	UseModel       string
 	CreatedAt      string
 }
 
 func MessageCreate(conversationId ConversationId, role MessageRole,
-	content MessageContent, citations []Citation) Message {
+	content MessageContent, citations []Citation, useModel string) Message {
 	return Message{
 		id:             MessageIdGenerate(),
 		conversationId: conversationId,
 		role:           role,
 		content:        content,
 		citations:      citations,
+		useModel:       useModel,
 		createdAt:      shared.DateTimeNow(),
 	}
 }
@@ -53,6 +56,7 @@ func MessageReconstitute(data MessageData) (Message, error) {
 		role:           role,
 		content:        content,
 		citations:      CitationsFromValues(data.Citations),
+		useModel:       data.UseModel,
 		createdAt:      createdAt,
 	}, nil
 }
@@ -77,6 +81,10 @@ func (m Message) Citations() []Citation {
 	return m.citations
 }
 
+func (m Message) UseModel() string {
+	return m.useModel
+}
+
 func (m Message) CreatedAt() shared.DateTime {
 	return m.createdAt
 }
@@ -92,6 +100,7 @@ func (m Message) ToData() MessageData {
 		Role:           m.role.Value(),
 		Content:        m.content.Value(),
 		Citations:      citations,
+		UseModel:       m.useModel,
 		CreatedAt:      m.createdAt.String(),
 	}
 }

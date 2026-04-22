@@ -14,6 +14,7 @@ type LoginUserResult struct {
 	Token  string
 	UserID string
 	Email  string
+	Name   string
 }
 
 type LoginUserUseCase struct {
@@ -61,5 +62,6 @@ func (uc *LoginUserUseCase) Execute(cmd LoginUserCommand) (shared.Result[LoginUs
 		Token:  token,
 		UserID: foundUser.ID().Value(),
 		Email:  foundUser.Email().Value(),
+		Name:   foundUser.Name().Value(),
 	}), nil
 }

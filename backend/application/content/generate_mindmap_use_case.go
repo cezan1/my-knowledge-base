@@ -1,7 +1,8 @@
 package content
 
 import (
-	"knowledge-base/domain/document"
+	"knowledge-base/application/document"
+	domainDoc "knowledge-base/domain/document"
 	"knowledge-base/domain/shared"
 )
 
@@ -26,22 +27,22 @@ func NewGenerateMindMapUseCase(documentRepository document.DocumentRepository, c
 	}
 }
 
-func (uc *GenerateMindMapUseCase) Execute(cmd GenerateMindMapCommand) (shared.Result[GenerateMindMapResult, document.DocumentError], error) {
-	doc, err := uc.documentRepository.FindByID(document.DocumentIdFromValue(cmd.DocumentID))
+func (uc *GenerateMindMapUseCase) Execute(cmd GenerateMindMapCommand) (shared.Result[GenerateMindMapResult, domainDoc.DocumentError], error) {
+	doc, err := uc.documentRepository.FindByID(domainDoc.DocumentIdFromValue(cmd.DocumentID))
 	if err != nil {
-		return shared.Err[GenerateMindMapResult, document.DocumentError](&document.DocumentNotFoundError{}), err
+		return shared.Err[GenerateMindMapResult, domainDoc.DocumentError](&domainDoc.DocumentNotFoundError{}), err
 	}
 
 	if doc == nil {
-		return shared.Err[GenerateMindMapResult, document.DocumentError](&document.DocumentNotFoundError{DocumentID: document.DocumentIdFromValue(cmd.DocumentID)}), nil
+		return shared.Err[GenerateMindMapResult, domainDoc.DocumentError](&domainDoc.DocumentNotFoundError{DocumentID: domainDoc.DocumentIdFromValue(cmd.DocumentID)}), nil
 	}
 
 	mindMap, err := uc.contentGenerator.GenerateMindMap(*doc)
 	if err != nil {
-		return shared.Err[GenerateMindMapResult, document.DocumentError](&document.DocumentNotFoundError{}), err
+		return shared.Err[GenerateMindMapResult, domainDoc.DocumentError](&domainDoc.DocumentNotFoundError{}), err
 	}
 
-	return shared.Ok[GenerateMindMapResult, document.DocumentError](GenerateMindMapResult{
+	return shared.Ok[GenerateMindMapResult, domainDoc.DocumentError](GenerateMindMapResult{
 		DocumentID: doc.ID().Value(),
 		MindMap:    mindMap,
 	}), nil

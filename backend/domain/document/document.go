@@ -13,6 +13,7 @@ type Document struct {
 	size    FileSize
 	path    FilePath
 	content DocumentContent
+	source  DocumentSource
 	createdAt shared.DateTime
 }
 
@@ -24,11 +25,12 @@ type DocumentData struct {
 	Size      int64
 	Path      string
 	Content   string
+	Source    string
 	CreatedAt string
 }
 
 func DocumentCreate(userId user.UserId, name DocumentName, docType DocumentType,
-	size FileSize, path FilePath, content DocumentContent) Document {
+	size FileSize, path FilePath, content DocumentContent, source DocumentSource) Document {
 	return Document{
 		id:        DocumentIdGenerate(),
 		userId:    userId,
@@ -37,6 +39,7 @@ func DocumentCreate(userId user.UserId, name DocumentName, docType DocumentType,
 		size:      size,
 		path:      path,
 		content:   content,
+		source:    source,
 		createdAt: shared.DateTimeNow(),
 	}
 }
@@ -58,6 +61,7 @@ func DocumentReconstitute(data DocumentData) (Document, error) {
 	if err != nil {
 		return Document{}, err
 	}
+	source := DocumentSourceFromValueOrDefault(data.Source)
 	createdAt, err := shared.DateTimeFromString(data.CreatedAt)
 	if err != nil {
 		return Document{}, err
@@ -70,6 +74,7 @@ func DocumentReconstitute(data DocumentData) (Document, error) {
 		size:      size,
 		path:      path,
 		content:   DocumentContentFromValue(data.Content),
+		source:    source,
 		createdAt: createdAt,
 	}, nil
 }
@@ -102,6 +107,10 @@ func (d Document) Content() DocumentContent {
 	return d.content
 }
 
+func (d Document) Source() DocumentSource {
+	return d.source
+}
+
 func (d Document) CreatedAt() shared.DateTime {
 	return d.createdAt
 }
@@ -115,6 +124,7 @@ func (d Document) ToData() DocumentData {
 		Size:      d.size.Value(),
 		Path:      d.path.Value(),
 		Content:   d.content.Value(),
+		Source:    d.source.Value(),
 		CreatedAt: d.createdAt.String(),
 	}
 }

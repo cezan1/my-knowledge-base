@@ -1,8 +1,8 @@
 package conversation
 
 import (
+	"knowledge-base/application/document"
 	"knowledge-base/domain/conversation"
-	"knowledge-base/domain/document"
 	"knowledge-base/domain/shared"
 	"knowledge-base/domain/user"
 )
@@ -55,6 +55,7 @@ func (uc *SendMessageUseCase) Execute(cmd SendMessageCommand) (shared.Result[Sen
 		newConv := conversation.ConversationCreate(
 			user.UserIdFromValue(cmd.UserID),
 			title,
+			"",
 		)
 		err = uc.conversationRepository.Save(newConv)
 		if err != nil {
@@ -68,7 +69,7 @@ func (uc *SendMessageUseCase) Execute(cmd SendMessageCommand) (shared.Result[Sen
 		return shared.Err[SendMessageResult, conversation.ConversationError](&conversation.ConversationNotFoundError{}), err
 	}
 
-	userMessage := conv.AddMessage(conversation.MessageRoleUser, userContent, []conversation.Citation{})
+	userMessage := conv.AddMessage(conversation.MessageRoleUser, userContent, []conversation.Citation{}, "")
 	err = uc.messageRepository.Save(userMessage)
 	if err != nil {
 		return shared.Err[SendMessageResult, conversation.ConversationError](&conversation.ConversationNotFoundError{}), err
@@ -79,14 +80,27 @@ func (uc *SendMessageUseCase) Execute(cmd SendMessageCommand) (shared.Result[Sen
 		return shared.Err[SendMessageResult, conversation.ConversationError](&conversation.ConversationNotFoundError{}), err
 	}
 
-	aiResponse, err := uc.aiService.GenerateResponse(cmd.Content, docs)
+	history, err := uc.messageRepository.FindByConversationID(conv.ID())
+	if err != nil {
+		return shared.Err[SendMessageResult, conversation.ConversationError](&conversation.ConversationNotFoundError{}), err
+	}
+
+	var messageHistory []MessageHistory
+	for _, msg := range history {
+		messageHistory = append(messageHistory, MessageHistory{
+			Role:    msg.Role().Value(),
+			Content: msg.Content().Value(),
+		})
+	}
+
+	aiResponse, err := uc.aiService.GenerateResponse(cmd.Content, messageHistory, docs, conv.ModelName())
 	if err != nil {
 		return shared.Err[SendMessageResult, conversation.ConversationError](&conversation.ConversationNotFoundError{}), err
 	}
 
 	assistantContent, _ := conversation.MessageContentFromValue(aiResponse.Content)
 	citations := conversation.CitationsFromValues(aiResponse.Citations)
-	assistantMessage := conv.AddMessage(conversation.MessageRoleAssistant, assistantContent, citations)
+	assistantMessage := conv.AddMessage(conversation.MessageRoleAssistant, assistantContent, citations, aiResponse.UseModel)
 	err = uc.messageRepository.Save(assistantMessage)
 	if err != nil {
 		return shared.Err[SendMessageResult, conversation.ConversationError](&conversation.ConversationNotFoundError{}), err

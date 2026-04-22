@@ -21,19 +21,20 @@ func (r *MessageRepositoryImpl) Save(msg conversation.Message) error {
 		return err
 	}
 	_, err = r.db.Exec(
-		`INSERT INTO messages (id, conversation_id, role, content, citations, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO messages (id, conversation_id, role, content, citations, use_model, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
 		msg.ID().Value(),
 		msg.ConversationID().Value(),
 		msg.Role().Value(),
 		msg.Content().Value(),
 		string(citationsJSON),
+		msg.UseModel(),
 		msg.CreatedAt().String(),
 	)
 	return err
 }
 
 func (r *MessageRepositoryImpl) FindByConversationID(conversationID conversation.ConversationId) ([]conversation.Message, error) {
-	rows, err := r.db.Query(`SELECT id, conversation_id, role, content, citations, created_at FROM messages WHERE conversation_id = ? ORDER BY created_at ASC`, conversationID.Value())
+	rows, err := r.db.Query(`SELECT id, conversation_id, role, content, citations, use_model, created_at FROM messages WHERE conversation_id = ? ORDER BY created_at ASC`, conversationID.Value())
 	if err != nil {
 		return nil, err
 	}
@@ -41,13 +42,14 @@ func (r *MessageRepositoryImpl) FindByConversationID(conversationID conversation
 
 	var messages []conversation.Message
 	for rows.Next() {
-		var id, conversationID, role, content, citationsJSON, createdAt string
+		var id, conversationID, role, content, citationsJSON, useModel, createdAt string
 		err := rows.Scan(
 			&id,
 			&conversationID,
 			&role,
 			&content,
 			&citationsJSON,
+			&useModel,
 			&createdAt,
 		)
 		if err != nil {
@@ -66,6 +68,7 @@ func (r *MessageRepositoryImpl) FindByConversationID(conversationID conversation
 			Role:           role,
 			Content:        content,
 			Citations:      citations,
+			UseModel:       useModel,
 			CreatedAt:      createdAt,
 		}
 		msg, err := conversation.MessageReconstitute(data)
@@ -75,4 +78,9 @@ func (r *MessageRepositoryImpl) FindByConversationID(conversationID conversation
 		messages = append(messages, msg)
 	}
 	return messages, nil
+}
+
+func (r *MessageRepositoryImpl) DeleteByConversationID(conversationID conversation.ConversationId) error {
+	_, err := r.db.Exec(`DELETE FROM messages WHERE conversation_id = ?`, conversationID.Value())
+	return err
 }

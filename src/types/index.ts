@@ -11,6 +11,7 @@ export interface Message {
   role: 'user' | 'assistant'
   content: string
   citations: string[]
+  isThinking?: boolean
 }
 
 export interface Tool {
@@ -23,5 +24,13 @@ export interface Tool {
 export interface Conversation {
   id: string
   title: string
+  modelName: string
   createdAt: string
+  messages: Message[]
+}
+
+export interface User {
+  id: string
+  name: string
+  email: string
 }

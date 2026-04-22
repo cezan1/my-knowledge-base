@@ -20,6 +20,7 @@ type DocumentDTO struct {
 	Type      string
 	Size      string
 	Path      string
+	Content   string
 	CreatedAt string
 }
 
