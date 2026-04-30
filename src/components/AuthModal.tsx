@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { authApi, User } from '../services/api'
+import { useState, useRef } from 'react'
+import { authApi } from '../services/api'
+import { User } from '../types'
 
 interface AuthModalProps {
   isOpen: boolean
@@ -16,6 +17,36 @@ export default function AuthModal({ isOpen, onClose, onLogin }: AuthModalProps) 
   const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [avatar, setAvatar] = useState<File | null>(null)
+  const [avatarPreview, setAvatarPreview] = useState('')
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (file) {
+      const validTypes = ['image/jpeg', 'image/jpg', 'image/png']
+      if (!validTypes.includes(file.type)) {
+        setError('请选择 JPG/JPEG/PNG 格式的图片')
+        return
+      }
+
+      const reader = new FileReader()
+      reader.onload = (event) => {
+        setAvatarPreview(event.target?.result as string)
+      }
+      reader.readAsDataURL(file)
+      setAvatar(file)
+      setError('')
+    }
+  }
+
+  const handleRemoveAvatar = () => {
+    setAvatar(null)
+    setAvatarPreview('')
+    if (fileInputRef.current) {
+      fileInputRef.current.value = ''
+    }
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -34,13 +65,14 @@ export default function AuthModal({ isOpen, onClose, onLogin }: AuthModalProps) 
           setError(response.error || '登录失败，请检查邮箱和密码')
         }
       } else {
-        const response = await authApi.register(email, password, name)
+        const response = await authApi.register(email, password, name, avatar || undefined)
         if (response.success && response.data) {
           await authApi.login(email, password).then(loginResponse => {
             if (loginResponse.success && loginResponse.data) {
+              const userWithAvatar = { ...loginResponse.data.user, avatar: response.data!.avatar }
               localStorage.setItem('token', loginResponse.data.token)
-              localStorage.setItem('user', JSON.stringify(loginResponse.data.user))
-              onLogin(loginResponse.data.user)
+              localStorage.setItem('user', JSON.stringify(userWithAvatar))
+              onLogin(userWithAvatar)
               onClose()
             }
           })
@@ -55,12 +87,22 @@ export default function AuthModal({ isOpen, onClose, onLogin }: AuthModalProps) 
     }
   }
 
+  const handleModeChange = () => {
+    setMode(mode === 'login' ? 'register' : 'login')
+    setError('')
+    setAvatar(null)
+    setAvatarPreview('')
+    if (fileInputRef.current) {
+      fileInputRef.current.value = ''
+    }
+  }
+
   if (!isOpen) return null
 
   return (
     <div 
       className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
-      onClick={onClose}
+      onDoubleClick={onClose}
     >
       <div 
         className="bg-white rounded-2xl shadow-xl w-full max-w-md mx-4 overflow-hidden"
@@ -83,19 +125,71 @@ export default function AuthModal({ isOpen, onClose, onLogin }: AuthModalProps) 
           )}
 
           {mode === 'register' && (
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                用户名
-              </label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition"
-                placeholder="请输入用户名"
-                required
-              />
-            </div>
+            <>
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-2">头像（可选）</label>
+                <div className="flex flex-col items-center">
+                  <div className="relative mb-2">
+                    <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-primary-100 shadow-md">
+                      {avatarPreview ? (
+                        <img
+                          src={avatarPreview}
+                          alt="Avatar preview"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center">
+                          <span className="text-white font-medium text-lg">
+                            {name ? name.charAt(0) : '?'}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="absolute -bottom-1 -right-1 w-6 h-6 bg-primary-500 hover:bg-primary-600 text-white rounded-full flex items-center justify-center shadow-lg transition"
+                    >
+                      <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                      </svg>
+                    </button>
+                    {avatarPreview && (
+                      <button
+                        type="button"
+                        onClick={handleRemoveAvatar}
+                        className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 hover:bg-red-600 text-white rounded-full flex items-center justify-center shadow-lg transition"
+                      >
+                        <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/jpg,image/png"
+                    onChange={handleAvatarChange}
+                    className="hidden"
+                  />
+                  <span className="text-xs text-gray-500">点击上传头像（支持 JPG/JPEG/PNG）</span>
+                </div>
+              </div>
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  用户名
+                </label>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition"
+                  placeholder="请输入用户名"
+                  required
+                />
+              </div>
+            </>
           )}
 
           <div className="mb-4">
@@ -138,10 +232,7 @@ export default function AuthModal({ isOpen, onClose, onLogin }: AuthModalProps) 
           <div className="mt-4 text-center">
             <button
               type="button"
-              onClick={() => {
-                setMode(mode === 'login' ? 'register' : 'login')
-                setError('')
-              }}
+              onClick={handleModeChange}
               className="text-primary-500 hover:text-primary-600 font-medium"
             >
               {mode === 'login'

@@ -14,7 +14,7 @@ func NewFileStorageImpl() *FileStorageImpl {
 }
 
 func (f *FileStorageImpl) Save(file document.FileData) (string, error) {
-	uploadDir := "./uploads"
+	uploadDir := "./uploads/" + file.UserID + "/files"
 	err := os.MkdirAll(uploadDir, os.ModePerm)
 	if err != nil {
 		return "", err

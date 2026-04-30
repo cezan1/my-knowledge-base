@@ -1,285 +1,147 @@
-const BASE_URL = 'http://localhost:8080/api'
+const API_BASE = '/api'
 
-export interface User {
-  id: string
-  email: string
-  name: string
-}
-
-export interface Document {
-  id: string
-  name: string
-  type: string
-  size: number
-  path: string
-  content: string
-  createdAt: string
-}
-
-export interface Message {
-  id: string
-  role: 'user' | 'assistant'
-  content: string
-  citations: string[]
-}
-
-export interface Conversation {
-  id: string
-  title: string
-  modelName: string
-  messages: Message[]
-  createdAt: string
-}
-
-export interface ApiResponse<T> {
+interface ApiResponse<T> {
   success: boolean
   data?: T
   error?: string
+  message?: string
 }
 
-export const authApi = {
-  register: async (email: string, password: string, name: string): Promise<ApiResponse<User>> => {
-    const response = await fetch(`${BASE_URL}/auth/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password, name }),
-    })
-    return response.json()
-  },
+const TIMEOUT = 60000
 
-  login: async (email: string, password: string): Promise<ApiResponse<{ user: User; token: string }>> => {
-    const response = await fetch(`${BASE_URL}/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
-    })
+function createRequestOptions(method: string, requiresAuth: boolean, body?: any): RequestInit {
+  const options: RequestInit = {
+    method,
+    headers: {} as Record<string, string>,
+    signal: AbortController ? (new AbortController()).signal : undefined,
+  }
+
+  if (requiresAuth) {
+    const token = localStorage.getItem('token')
+    if (token) {
+      (options.headers as Record<string, string>)['Authorization'] = `Bearer ${token}`
+    }
+  }
+
+  if (body) {
+    if (body instanceof FormData) {
+      options.body = body
+    } else {
+      (options.headers as Record<string, string>)['Content-Type'] = 'application/json'
+      options.body = JSON.stringify(body)
+    }
+  }
+
+  return options
+}
+
+async function request<T>(url: string, options: RequestInit): Promise<ApiResponse<T>> {
+  const controller = new AbortController()
+  const timeoutId = setTimeout(() => controller.abort(), TIMEOUT)
+
+  options.signal = controller.signal
+
+  try {
+    const response = await fetch(url, options)
     return response.json()
-  },
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      return { success: false, error: '请求超时' }
+    }
+    return { success: false, error: '网络错误或服务不可用' }
+  } finally {
+    clearTimeout(timeoutId)
+  }
 }
 
 export const documentApi = {
-  upload: async (file: File): Promise<ApiResponse<Document>> => {
+  async list(): Promise<ApiResponse<any[]>> {
+    const options = createRequestOptions('POST', true, {})
+    return request(`${API_BASE}/documents/list`, options)
+  },
+
+  async upload(file: File): Promise<ApiResponse<any>> {
     const formData = new FormData()
     formData.append('file', file)
-    
-    const response = await fetch(`${BASE_URL}/documents/upload`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
-      body: formData,
-    })
-    return response.json()
+    const options = createRequestOptions('POST', true, formData)
+    delete (options.headers as Record<string, string>)['Content-Type']
+    return request(`${API_BASE}/documents/upload`, options)
   },
 
-  list: async (): Promise<ApiResponse<Document[]>> => {
-    const response = await fetch(`${BASE_URL}/documents/list`, {
-      method: 'POST',
-      headers: { 
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${localStorage.getItem('token')}`,
-      },
-      body: JSON.stringify({}),
-    })
-    return response.json()
-  },
-
-  get: async (documentId: string): Promise<ApiResponse<Document>> => {
-    const response = await fetch(`${BASE_URL}/documents/get`, {
-      method: 'POST',
-      headers: { 
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${localStorage.getItem('token')}`,
-      },
-      body: JSON.stringify({ document_id: documentId }),
-    })
-    return response.json()
-  },
-
-  delete: async (documentId: string): Promise<ApiResponse<void>> => {
-    const response = await fetch(`${BASE_URL}/documents/delete`, {
-      method: 'POST',
-      headers: { 
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${localStorage.getItem('token')}`,
-      },
-      body: JSON.stringify({ document_id: documentId }),
-    })
-    return response.json()
-  },
-
-  summary: async (documentId: string): Promise<ApiResponse<{ documentId: string; summary: string }>> => {
-    const response = await fetch(`${BASE_URL}/documents/summary`, {
-      method: 'POST',
-      headers: { 
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${localStorage.getItem('token')}`,
-      },
-      body: JSON.stringify({ document_id: documentId }),
-    })
-    return response.json()
-  },
-
-  mindmap: async (documentId: string): Promise<ApiResponse<{ documentId: string; mindMap: any }>> => {
-    const response = await fetch(`${BASE_URL}/documents/mindmap`, {
-      method: 'POST',
-      headers: { 
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${localStorage.getItem('token')}`,
-      },
-      body: JSON.stringify({ document_id: documentId }),
-    })
-    return response.json()
-  },
-}
-
-export const aiApi = {
-  listModels: async (): Promise<ApiResponse<string[]>> => {
-    const response = await fetch(`${BASE_URL}/ai/models`, {
-      method: 'POST',
-      headers: { 
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${localStorage.getItem('token')}`,
-      },
-      body: JSON.stringify({}),
-    })
-    return response.json()
-  },
+  async delete(id: string): Promise<ApiResponse<void>> {
+    const options = createRequestOptions('POST', true, { document_id: id })
+    return request(`${API_BASE}/documents/delete`, options)
+  }
 }
 
 export const conversationApi = {
-  create: async (title: string, modelName?: string): Promise<ApiResponse<Conversation>> => {
-    console.log('[DEBUG] Creating conversation:', { title, modelName, token: localStorage.getItem('token') })
-    const response = await fetch(`${BASE_URL}/conversations/create`, {
-      method: 'POST',
-      headers: { 
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${localStorage.getItem('token')}`,
-      },
-      body: JSON.stringify({ title, modelName }),
-    })
-    const result = await response.json()
-    console.log('[DEBUG] Create conversation response:', result)
-    return result
+  async list(): Promise<ApiResponse<any[]>> {
+    const options = createRequestOptions('POST', true, {})
+    return request(`${API_BASE}/conversations/list`, options)
   },
 
-  list: async (): Promise<ApiResponse<Conversation[]>> => {
-    console.log('[DEBUG] Loading conversations, token:', localStorage.getItem('token'))
-    const response = await fetch(`${BASE_URL}/conversations/list`, {
-      method: 'POST',
-      headers: { 
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${localStorage.getItem('token')}`,
-      },
-      body: JSON.stringify({}),
-    })
-    const result = await response.json()
-    console.log('[DEBUG] List conversations response:', result)
-    return result
+  async create(title: string, modelName: string): Promise<ApiResponse<any>> {
+    const options = createRequestOptions('POST', true, { title, modelName })
+    return request(`${API_BASE}/conversations/create`, options)
   },
 
-  get: async (conversationId: string): Promise<ApiResponse<Conversation>> => {
-    const response = await fetch(`${BASE_URL}/conversations/get`, {
-      method: 'POST',
-      headers: { 
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${localStorage.getItem('token')}`,
-      },
-      body: JSON.stringify({ conversation_id: conversationId }),
-    })
-    return response.json()
+  async get(id: string): Promise<ApiResponse<any>> {
+    const options = createRequestOptions('POST', true, { conversation_id: id })
+    return request(`${API_BASE}/conversations/get`, options)
   },
 
-  sendMessage: async (conversationId: string, content: string): Promise<ApiResponse<{
-    conversationId: string
-    userMessageId: string
-    assistantMessageId: string
-    assistantContent: string
-  }>> => {
-    const response = await fetch(`${BASE_URL}/conversations/send-message`, {
-      method: 'POST',
-      headers: { 
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${localStorage.getItem('token')}`,
-      },
-      body: JSON.stringify({ conversation_id: conversationId, content }),
-    })
-    return response.json()
+  async delete(id: string): Promise<ApiResponse<void>> {
+    const options = createRequestOptions('POST', true, { conversation_id: id })
+    return request(`${API_BASE}/conversations/delete`, options)
   },
 
-  delete: async (conversationId: string): Promise<ApiResponse<void>> => {
-    const response = await fetch(`${BASE_URL}/conversations/delete`, {
-      method: 'POST',
-      headers: { 
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${localStorage.getItem('token')}`,
-      },
-      body: JSON.stringify({ conversation_id: conversationId }),
-    })
-    return response.json()
+  async updateTitle(id: string, title: string): Promise<ApiResponse<any>> {
+    const options = createRequestOptions('POST', true, { conversation_id: id, title })
+    return request(`${API_BASE}/conversations/update-title`, options)
   },
 
-  updateTitle: async (conversationId: string, title: string): Promise<ApiResponse<{ conversationId: string; title: string }>> => {
-    const response = await fetch(`${BASE_URL}/conversations/update-title`, {
-      method: 'POST',
-      headers: { 
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${localStorage.getItem('token')}`,
-      },
-      body: JSON.stringify({ conversation_id: conversationId, title }),
-    })
-    return response.json()
+  async sendMessage(conversationId: string, content: string, documentIds?: string[]): Promise<ApiResponse<any>> {
+    const options = createRequestOptions('POST', true, { conversation_id: conversationId, content, document_ids: documentIds })
+    return request(`${API_BASE}/conversations/send-message`, options)
+  }
+}
+
+export const authApi = {
+  async login(email: string, password: string): Promise<ApiResponse<any>> {
+    const options = createRequestOptions('POST', false, { email, password })
+    return request(`${API_BASE}/auth/login`, options)
   },
+
+  async register(email: string, password: string, name: string, avatar?: File): Promise<ApiResponse<any>> {
+    const formData = new FormData()
+    formData.append('email', email)
+    formData.append('password', password)
+    formData.append('name', name)
+    if (avatar) {
+      formData.append('avatar', avatar)
+    }
+    const options = createRequestOptions('POST', false, formData)
+    delete (options.headers as Record<string, string>)['Content-Type']
+    return request(`${API_BASE}/auth/register`, options)
+  }
+}
+
+export const userApi = {
+  async updateProfile(name: string, avatar?: File): Promise<ApiResponse<any>> {
+    const formData = new FormData()
+    formData.append('name', name)
+    if (avatar) {
+      formData.append('avatar', avatar)
+    }
+    const options = createRequestOptions('POST', true, formData)
+    delete (options.headers as Record<string, string>)['Content-Type']
+    return request(`${API_BASE}/users/update`, options)
+  }
 }
 
 export const configApi = {
-  get: async (key: string): Promise<ApiResponse<{ key: string; value: string; description: string }>> => {
-    const response = await fetch(`${BASE_URL}/config/${key}`, {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem('token')}`,
-      },
-    })
-    return response.json()
-  },
-
-  getValue: async (key: string): Promise<ApiResponse<string>> => {
-    const response = await fetch(`${BASE_URL}/config/${key}/value`, {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem('token')}`,
-      },
-    })
-    return response.json()
-  },
-
-  set: async (key: string, value: string, description?: string): Promise<ApiResponse<void>> => {
-    const response = await fetch(`${BASE_URL}/config`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${localStorage.getItem('token')}`,
-      },
-      body: JSON.stringify({ key, value, description }),
-    })
-    return response.json()
-  },
-
-  list: async (): Promise<ApiResponse<Array<{ key: string; value: string; description: string }>>> => {
-    const response = await fetch(`${BASE_URL}/configs`, {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem('token')}`,
-      },
-    })
-    return response.json()
-  },
-
-  delete: async (key: string): Promise<ApiResponse<void>> => {
-    const response = await fetch(`${BASE_URL}/config/${key}`, {
-      method: 'DELETE',
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem('token')}`,
-      },
-    })
-    return response.json()
-  },
+  async getValue(key: string): Promise<ApiResponse<string>> {
+    const options = createRequestOptions('POST', true, { key })
+    return request(`${API_BASE}/config/value`, options)
+  }
 }

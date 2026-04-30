@@ -2,8 +2,25 @@ export interface Source {
   id: string
   name: string
   type: string
-  size: string
+  size: number
   date: string
+  content: string
+  source?: string
+  chunkCount?: number
+  tokenCount?: number
+  status?: 'uploading' | 'processing' | 'completed' | 'error'
+  progress?: number
+}
+
+export interface DocumentMetadata {
+  documentId: string
+  fileName: string
+  fileType: string
+  fileSize: number
+  chunkCount: number
+  tokenCount: number
+  indexedAt: string
+  source: string
 }
 
 export interface Message {
@@ -12,6 +29,8 @@ export interface Message {
   content: string
   citations: string[]
   isThinking?: boolean
+  status?: 'idle' | 'searching' | 'thinking' | 'answering' | 'done'
+  relatedDocuments?: { id: string; name: string }[]
 }
 
 export interface Tool {
@@ -31,6 +50,7 @@ export interface Conversation {
 
 export interface User {
   id: string
-  name: string
   email: string
+  name: string
+  avatar?: string
 }

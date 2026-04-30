@@ -2,17 +2,15 @@ package middleware
 
 import (
 	"net/http"
+	"os"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
-	"github.com/joho/godotenv"
-	"os"
 )
 
 func AuthMiddleware() gin.HandlerFunc {
 	return func(ctx *gin.Context) {
-		godotenv.Load()
 		secret := os.Getenv("JWT_SECRET")
 		if secret == "" {
 			secret = "default-secret-key-change-in-production"

@@ -32,6 +32,15 @@ cd my-knowledge-base
 docker-compose up -d
 ```
 
+### 环境配置
+
+复制 `.env.example` 为 `.env` 并配置：
+
+```bash
+cp .env.example .env
+# 编辑 .env 填入您的配置
+```
+
 访问地址：
 - 前端：http://localhost:5173
 - 后端 API：http://localhost:8080
@@ -93,9 +102,11 @@ my-knowledge-base/
 │   └── Dockerfile
 ├── database/              # 数据库脚本
 ├── docker-compose.yml     # Docker 部署配置
+├── CHANGELOG.md          # 更新日志
+├── LICENSE               # MIT 许可证
 └── README.md
 ```
 
 ## 许可证
 
-MIT License
+MIT License - 详见 [LICENSE](LICENSE) 文件

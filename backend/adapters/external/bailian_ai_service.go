@@ -9,18 +9,21 @@ import (
 	"time"
 
 	"knowledge-base/application/conversation"
+	"knowledge-base/domain/configuration"
 	"knowledge-base/domain/document"
 )
 
 type BailianAIService struct {
-	apiKey    string
-	modelName string
+	apiKey     string
+	modelName  string
+	configRepo configuration.ConfigurationRepository
 }
 
-func NewBailianAIService(apiKey, accessKeyID, accessKeySecret, modelName string) *BailianAIService {
+func NewBailianAIService(apiKey, accessKeyID, accessKeySecret, modelName string, configRepo configuration.ConfigurationRepository) *BailianAIService {
 	return &BailianAIService{
-		apiKey:    apiKey,
-		modelName: modelName,
+		apiKey:     apiKey,
+		modelName:  modelName,
+		configRepo: configRepo,
 	}
 }
 
@@ -45,38 +48,74 @@ func (s *BailianAIService) GenerateResponse(query string, history []conversation
 请提供详细的回答，并在回答末尾列出引用的来源文档名称。
 `, context, query)
 
-	effectiveModel := modelName
-	if effectiveModel == "" {
-		effectiveModel = s.modelName
+	if modelName == "" {
+		return conversation.AIResponse{}, fmt.Errorf("必须指定模型名称")
 	}
+
+	if s.configRepo != nil {
+		models, err := s.ListModels()
+		if err != nil {
+			return conversation.AIResponse{}, fmt.Errorf("无法获取模型配置，请确认数据库配置")
+		}
+
+		isValidModel := false
+		for _, m := range models {
+			if m == modelName {
+				isValidModel = true
+				break
+			}
+		}
+
+		if !isValidModel {
+			return conversation.AIResponse{}, fmt.Errorf("模型 %s 不在配置列表中，请使用配置的模型", modelName)
+		}
+	}
+
+	fmt.Printf("[DEBUG] BailianAIService - 调用百炼API, 模型: %s, API Key: %s, 文档数量: %d\n", modelName, s.apiKey[:8]+"...", len(documents))
 
 	// 使用OpenAI兼容格式，兼容模式端点
-	response, err := s.tryCompatibleMode(prompt, history, effectiveModel)
+	response, err := s.tryCompatibleMode(prompt, history, modelName, documents)
 	if err == nil {
+		fmt.Printf("[DEBUG] BailianAIService - 百炼API调用成功, 模型: %s\n", modelName)
 		return response, nil
 	}
+
+	fmt.Printf("[DEBUG] BailianAIService - 兼容模式失败: %v\n", err)
 
 	// 尝试使用DashScope原生格式
-	response, err = s.tryDashScopeFormat(prompt, history, effectiveModel)
+	response, err = s.tryDashScopeFormat(prompt, history, modelName, documents)
 	if err == nil {
+		fmt.Printf("[DEBUG] BailianAIService - DashScope格式调用成功, 模型: %s\n", modelName)
 		return response, nil
 	}
 
+	fmt.Printf("[DEBUG] BailianAIService - 所有模式都失败: %v\n", err)
 	return conversation.AIResponse{}, fmt.Errorf("无法连接到百炼API: %v", err)
 }
 
 func (s *BailianAIService) ListModels() ([]string, error) {
-	models := []string{
-		"deepseek-v3.2",
-		"qwen3.5-122b-a10b",
-		"qwen3-72b-chat",
-		"qwen3-14b-chat",
-		"qwen3-7b-chat",
+	if s.configRepo == nil {
+		return []string{}, fmt.Errorf("配置仓库未初始化")
 	}
+
+	config, err := s.configRepo.Get("ai_models")
+	if err != nil || config == nil {
+		return []string{}, fmt.Errorf("无法获取模型配置，请确认数据库配置")
+	}
+
+	var models []string
+	if err := json.Unmarshal([]byte(config.Value()), &models); err != nil {
+		return []string{}, fmt.Errorf("模型配置格式错误")
+	}
+
+	if len(models) == 0 {
+		return []string{}, fmt.Errorf("未配置任何模型，请确认数据库配置")
+	}
+
 	return models, nil
 }
 
-func (s *BailianAIService) tryCompatibleMode(prompt string, history []conversation.MessageHistory, modelName string) (conversation.AIResponse, error) {
+func (s *BailianAIService) tryCompatibleMode(prompt string, history []conversation.MessageHistory, modelName string, documents []document.Document) (conversation.AIResponse, error) {
 	messages := []map[string]interface{}{}
 
 	for _, h := range history {
@@ -153,14 +192,19 @@ func (s *BailianAIService) tryCompatibleMode(prompt string, history []conversati
 		return conversation.AIResponse{}, fmt.Errorf("内容为空")
 	}
 
+	var citations []string
+	for _, doc := range documents {
+		citations = append(citations, doc.Name().Value())
+	}
+
 	return conversation.AIResponse{
 		Content:   content,
-		Citations: []string{},
+		Citations: citations,
 		UseModel:  modelName,
 	}, nil
 }
 
-func (s *BailianAIService) tryDashScopeFormat(prompt string, history []conversation.MessageHistory, modelName string) (conversation.AIResponse, error) {
+func (s *BailianAIService) tryDashScopeFormat(prompt string, history []conversation.MessageHistory, modelName string, documents []document.Document) (conversation.AIResponse, error) {
 	messages := []map[string]interface{}{}
 
 	for _, h := range history {
@@ -245,9 +289,14 @@ func (s *BailianAIService) tryDashScopeFormat(prompt string, history []conversat
 		return conversation.AIResponse{}, fmt.Errorf("内容为空")
 	}
 
+	var citations []string
+	for _, doc := range documents {
+		citations = append(citations, doc.Name().Value())
+	}
+
 	return conversation.AIResponse{
 		Content:   content,
-		Citations: []string{},
+		Citations: citations,
 		UseModel:  modelName,
 	}, nil
 }

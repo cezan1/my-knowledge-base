@@ -6,6 +6,7 @@ import (
 
 type UserRepository interface {
 	Save(user user.User) error
+	Update(user user.User) error
 	FindByID(id user.UserId) (*user.User, error)
 	FindByEmail(email user.Email) (*user.User, error)
 }

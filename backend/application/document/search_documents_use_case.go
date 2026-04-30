@@ -36,7 +36,7 @@ func (uc *SearchDocumentsUseCase) Execute(cmd SearchDocumentsCommand) (shared.Re
 			ID:        doc.ID().Value(),
 			Name:      doc.Name().Value(),
 			Type:      doc.Type().Value(),
-			Size:      doc.Size().String(),
+			Size:      doc.Size().Value(),
 			Path:      doc.Path().Value(),
 			Content:   doc.Content().Value(),
 			CreatedAt: doc.CreatedAt().String(),

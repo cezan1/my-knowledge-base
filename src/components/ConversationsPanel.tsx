@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Conversation } from '../types'
 
 interface ConversationsPanelProps {
@@ -28,6 +28,12 @@ function ConversationsPanel({
   const [newTitle, setNewTitle] = useState('')
   const [selectedModel, setSelectedModel] = useState(models[0] || '')
   const [editingId, setEditingId] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (models.length > 0 && selectedModel === '') {
+      setSelectedModel(models[0])
+    }
+  }, [models])
   const [editingTitle, setEditingTitle] = useState('')
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [deleteConversationId, setDeleteConversationId] = useState<string | null>(null)

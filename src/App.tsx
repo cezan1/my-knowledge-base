@@ -4,6 +4,7 @@ import ChatPanel from './components/ChatPanel'
 import StudioPanel from './components/StudioPanel'
 import ConversationsPanel from './components/ConversationsPanel'
 import AuthModal from './components/AuthModal'
+import ProfileModal from './components/ProfileModal'
 import { Source, Message, Tool, User, Conversation } from './types'
 import { documentApi, conversationApi, configApi } from './services/api'
 
@@ -25,89 +26,105 @@ const studioTools: Tool[] = [
   { id: '6', name: 'FAQ生成', icon: '❓', description: '自动生成问答' },
 ]
 
-const mockConversations: Conversation[] = [
-  {
-    id: 'conv-1',
-    title: '测试对话1',
-    modelName: '',
-    createdAt: new Date().toISOString(),
-    messages: [
-      { id: 'm1', role: 'user', content: '你好', citations: [] },
-      { id: 'm2', role: 'assistant', content: '您好！我是您的AI助手。', citations: [] },
-    ],
-  },
-  {
-    id: 'conv-2',
-    title: '测试对话2',
-    modelName: '',
-    createdAt: new Date(Date.now() - 86400000).toISOString(),
-    messages: [
-      { id: 'm3', role: 'user', content: '什么是人工智能？', citations: [] },
-      { id: 'm4', role: 'assistant', content: '人工智能是计算机科学的一个分支...', citations: [] },
-    ],
-  },
-  {
-    id: 'conv-3',
-    title: '测试对话3',
-    modelName: '',
-    createdAt: new Date(Date.now() - 172800000).toISOString(),
-    messages: [],
-  },
-]
-
 function App() {
   const [sources, setSources] = useState<Source[]>([])
   const [messages, setMessages] = useState<Message[]>(initialMessages)
   const [conversations, setConversations] = useState<Conversation[]>([])
-  const useMockData = false
   const [selectedSource, setSelectedSource] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
 
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false)
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false)
   const [currentUser, setCurrentUser] = useState<User | null>(null)
   const [showLoginWarning, setShowLoginWarning] = useState(false)
   const [loginWarningMessage, setLoginWarningMessage] = useState('')
   const [selectedConversation, setSelectedConversation] = useState<string | null>(null)
   const [models, setModels] = useState<string[]>([])
+  const [sidebarWidth, setSidebarWidth] = useState(450)
+  const [isDragging, setIsDragging] = useState(false)
+  const [showSessionExpiredModal, setShowSessionExpiredModal] = useState(false)
+
+  const handleMouseMove = (e: MouseEvent) => {
+    if (!isDragging) return
+    const container = document.querySelector('.app-container')
+    if (!container) return
+
+    const containerRect = container.getBoundingClientRect()
+    const newWidth = containerRect.width - e.clientX
+
+    setSidebarWidth(Math.min(Math.max(newWidth, 200), 1000))
+  }
+
+  const handleMouseUp = () => {
+    setIsDragging(false)
+  }
 
   useEffect(() => {
-    console.log('[DEBUG] App initialized')
+    if (isDragging) {
+      document.addEventListener('mousemove', handleMouseMove)
+      document.addEventListener('mouseup', handleMouseUp)
+    }
+
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove)
+      document.removeEventListener('mouseup', handleMouseUp)
+    }
+  }, [isDragging])
+
+  useEffect(() => {
+    localStorage.removeItem('mock_conversations')
+
     const token = localStorage.getItem('token')
     const userStr = localStorage.getItem('user')
-    console.log('[DEBUG] Token from localStorage:', token ? 'exists' : 'null')
-    console.log('[DEBUG] User from localStorage:', userStr ? 'exists' : 'null')
 
     if (token && userStr) {
       try {
         const user = JSON.parse(userStr) as User
-        console.log('[DEBUG] Parsed user:', user)
         setCurrentUser(user)
-        if (useMockData) {
-          console.log('[DEBUG] Using mock data')
-          const savedConversations = localStorage.getItem('mock_conversations')
-          if (savedConversations) {
-            console.log('[DEBUG] Loading conversations from localStorage')
-            setConversations(JSON.parse(savedConversations))
-          } else {
-            console.log('[DEBUG] Using default mock conversations')
-            setConversations(mockConversations)
-            localStorage.setItem('mock_conversations', JSON.stringify(mockConversations))
-          }
-        } else {
-          console.log('[DEBUG] Loading data from API')
-          loadDocuments()
-          loadConversations()
-          loadModels()
-        }
-      } catch (e) {
-        console.error('[DEBUG] Failed to parse user:', e)
+        validateTokenAndLoadData()
+      } catch {
         localStorage.removeItem('token')
         localStorage.removeItem('user')
       }
-    } else {
-      console.log('[DEBUG] No token or user found in localStorage')
     }
   }, [])
+
+  const validateTokenAndLoadData = async () => {
+    try {
+      const response = await conversationApi.list()
+      if (response.success && response.data) {
+        setConversations(response.data)
+        loadDocuments()
+        loadModels()
+        if (response.data.length > 0 && !selectedConversation) {
+          const lastConversation = response.data[0]
+          setSelectedConversation(lastConversation.id)
+          handleSelectConversation(lastConversation.id)
+        }
+      } else {
+        if (response.error === 'invalid or expired token' ||
+          response.error === 'authorization header is required') {
+          showSessionExpired()
+        } else {
+          setConversations([])
+          loadDocuments()
+          loadModels()
+        }
+      }
+    } catch {
+      setConversations([])
+    }
+    loadDocuments()
+    loadModels()
+  }
+
+  const showSessionExpired = () => {
+    localStorage.removeItem('token')
+    localStorage.removeItem('user')
+    setCurrentUser(null)
+    setConversations([])
+    setShowSessionExpiredModal(true)
+  }
 
   const loadDocuments = async () => {
     try {
@@ -117,8 +134,13 @@ function App() {
           id: doc.id,
           name: doc.name,
           type: doc.type,
-          size: formatFileSize(doc.size),
+          size: doc.size,
           date: formatDate(doc.createdAt),
+          content: doc.content || '',
+          source: 'upload',
+          status: 'completed',
+          chunkCount: doc.chunkCount,
+          tokenCount: doc.tokenCount,
         }))
         setSources(documentSources)
       }
@@ -131,7 +153,6 @@ function App() {
     try {
       const response = await conversationApi.list()
       if (response.success && response.data) {
-        console.log('[DEBUG] Loaded conversations:', response.data)
         setConversations(response.data)
         if (response.data.length > 0 && !selectedConversation) {
           const lastConversation = response.data[0]
@@ -139,12 +160,13 @@ function App() {
           handleSelectConversation(lastConversation.id)
         }
       } else {
-        console.log('[DEBUG] Load conversations failed:', response)
+        if (response.error === 'invalid or expired token' ||
+          response.error === 'authorization header is required') {
+          showSessionExpired()
+        }
       }
-    } catch (error) {
-      console.error('Failed to load conversations:', error)
-      console.log('[DEBUG] Using mock conversations due to API failure')
-      setConversations(mockConversations)
+    } catch {
+      setConversations([])
     }
   }
 
@@ -173,22 +195,6 @@ function App() {
   }
 
   const handleCreateConversation = async (title: string, modelName: string) => {
-    if (useMockData) {
-      const newConversation: Conversation = {
-        id: 'conv-' + Date.now(),
-        title,
-        modelName,
-        createdAt: new Date().toISOString(),
-        messages: [],
-      }
-      const updatedConversations = [newConversation, ...conversations]
-      setConversations(updatedConversations)
-      localStorage.setItem('mock_conversations', JSON.stringify(updatedConversations))
-      setSelectedConversation(newConversation.id)
-      setMessages([])
-      return
-    }
-
     try {
       const response = await conversationApi.create(title, modelName)
       if (response.success && response.data) {
@@ -207,14 +213,6 @@ function App() {
 
     setSelectedConversation(conversationId)
 
-    if (useMockData) {
-      const conversation = conversations.find(c => c.id === conversationId)
-      if (conversation) {
-        setMessages(conversation.messages.length > 0 ? conversation.messages : initialMessages)
-      }
-      return
-    }
-
     try {
       const response = await conversationApi.get(conversationId)
       if (response.success && response.data) {
@@ -226,15 +224,6 @@ function App() {
   }
 
   const handleDeleteConversation = async (conversationId: string) => {
-    if (useMockData) {
-      setConversations(prev => prev.filter(c => c.id !== conversationId))
-      if (selectedConversation === conversationId) {
-        setSelectedConversation(null)
-        setMessages(initialMessages)
-      }
-      return
-    }
-
     try {
       const response = await conversationApi.delete(conversationId)
       if (response.success) {
@@ -246,22 +235,10 @@ function App() {
       }
     } catch (error) {
       console.error('Failed to delete conversation:', error)
-      setConversations(prev => prev.filter(c => c.id !== conversationId))
-      if (selectedConversation === conversationId) {
-        setSelectedConversation(null)
-        setMessages(initialMessages)
-      }
     }
   }
 
   const handleUpdateConversationTitle = async (conversationId: string, title: string) => {
-    if (useMockData) {
-      setConversations(prev => prev.map(c =>
-        c.id === conversationId ? { ...c, title } : c
-      ))
-      return
-    }
-
     try {
       const response = await conversationApi.updateTitle(conversationId, title)
       if (response.success) {
@@ -272,12 +249,6 @@ function App() {
     } catch (error) {
       console.error('Failed to update conversation title:', error)
     }
-  }
-
-  const formatFileSize = (bytes: number): string => {
-    if (bytes < 1024) return bytes + ' B'
-    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB'
-    return (bytes / (1024 * 1024)).toFixed(1) + ' MB'
   }
 
   const formatDate = (dateStr: string): string => {
@@ -296,9 +267,29 @@ function App() {
     setIsAuthModalOpen(true)
   }
 
-  const handleSendMessage = async (content: string, conversationId?: string) => {
+  const handleSendMessage = async (content: string, conversationId?: string, documentIds?: string[]) => {
     if (!currentUser) {
       requireLogin('发送消息')
+      return
+    }
+
+    let targetConversationId = conversationId
+    if (!targetConversationId) {
+      try {
+        const createResponse = await conversationApi.create('新对话', '')
+        if (createResponse.success && createResponse.data) {
+          targetConversationId = createResponse.data.id
+          setSelectedConversation(targetConversationId || null)
+          setMessages([])
+        } else {
+          return
+        }
+      } catch {
+        return
+      }
+    }
+
+    if (!targetConversationId) {
       return
     }
 
@@ -309,28 +300,104 @@ function App() {
       citations: [],
     }
 
+    const hasDocuments = documentIds && documentIds.length > 0
+    const initialStatus: Message['status'] = hasDocuments ? 'searching' : 'thinking'
+
     const thinkingMessage: Message = {
       id: 'thinking-' + Date.now(),
       role: 'assistant',
       content: '',
       citations: [],
       isThinking: true,
+      status: initialStatus,
+    }
+
+    const relatedDocs = hasDocuments
+      ? documentIds.map(id => {
+        const doc = sources.find(s => s.id === id)
+        return { id, name: doc?.name || '未知文档' }
+      })
+      : []
+
+    if (hasDocuments) {
+      thinkingMessage.relatedDocuments = relatedDocs
     }
 
     setMessages(prev => [...prev, newMessage, thinkingMessage])
 
+    const updateThinkingStatus = (status: Message['status'], additionalContent?: string) => {
+      setMessages(prev => prev.map(msg => {
+        if (msg.id === thinkingMessage.id) {
+          return {
+            ...msg,
+            status,
+            content: additionalContent !== undefined ? additionalContent : msg.content,
+          }
+        }
+        return msg
+      }))
+    }
+
+    const typewriterEffect = (fullText: string, onChar?: (char: string) => void) => {
+      return new Promise<void>((resolve) => {
+        let currentIndex = 0
+        const chars = fullText.split('')
+
+        const typeChar = () => {
+          if (currentIndex < chars.length) {
+            const char = chars[currentIndex]
+            currentIndex++
+
+            setMessages(prev => prev.map(msg => {
+              if (msg.id === thinkingMessage.id) {
+                return {
+                  ...msg,
+                  content: prev.find(m => m.id === thinkingMessage.id)?.content + char || char,
+                }
+              }
+              return msg
+            }))
+
+            if (onChar) onChar(char)
+            setTimeout(typeChar, 15 + Math.random() * 20)
+          } else {
+            resolve()
+          }
+        }
+
+        typeChar()
+      })
+    }
+
     try {
-      const response = await conversationApi.sendMessage(conversationId || '', content)
+      const response = await conversationApi.sendMessage(targetConversationId, content, documentIds)
       if (response.success && response.data) {
         const data = response.data
+
+        updateThinkingStatus('thinking', '思考中...')
+
+        await new Promise(resolve => setTimeout(resolve, 300))
+
+        updateThinkingStatus('answering', '')
+
+        if (hasDocuments && data.citations && data.citations.length > 0) {
+          const docsSummary = data.citations.slice(0, 3).map((cite: string) =>
+            `📄 ${cite}`
+          ).join('\n')
+
+          const prefixText = `✓ 已检索到 ${data.citations.length} 个相关文档\n\n${docsSummary}\n\n`
+          await typewriterEffect(prefixText + data.assistantContent)
+        } else {
+          await typewriterEffect(data.assistantContent)
+        }
+
         setMessages(prev => prev.map(msg => {
           if (msg.id === thinkingMessage.id) {
             return {
-              id: String(Date.now() + 1),
-              role: 'assistant' as const,
-              content: data.assistantContent,
-              citations: [],
+              ...msg,
+              status: 'done',
               isThinking: false,
+              citations: data.citations || [],
             }
           }
           return msg
@@ -338,26 +405,41 @@ function App() {
 
         if (data.conversationId) {
           setSelectedConversation(data.conversationId)
-          loadConversations()
+          await loadConversations().catch(() => { })
         }
       } else {
-        const responseMessage: Message = {
-          id: String(Date.now() + 1),
-          role: 'assistant',
-          content: `这是关于"${content}"的回答。根据您上传的资料，我为您整理了相关内容...\n\n提示：当前回答未引用任何文档，如需引用特定资料，请上传文档后重试。`,
-          citations: [],
+        if (response.error === 'invalid or expired token' ||
+          response.error === 'authorization header is required') {
+          showSessionExpired()
+          return
         }
-        setMessages(prev => [...prev, responseMessage])
+        setMessages(prev => prev.map(msg => {
+          if (msg.id === thinkingMessage.id) {
+            return {
+              ...msg,
+              status: 'done',
+              isThinking: false,
+              content: `发送消息失败: ${response.error || '未知错误'}`,
+              citations: [],
+            }
+          }
+          return msg
+        }))
       }
     } catch (error) {
       console.error('Failed to send message:', error)
-      const responseMessage: Message = {
-        id: String(Date.now() + 1),
-        role: 'assistant',
-        content: `这是关于"${content}"的回答。根据您上传的资料，我为您整理了相关内容...\n\n提示：当前回答未引用任何文档，如需引用特定资料，请上传文档后重试。`,
-        citations: [],
-      }
-      setMessages(prev => [...prev, responseMessage])
+      setMessages(prev => prev.map(msg => {
+        if (msg.id === thinkingMessage.id) {
+          return {
+            ...msg,
+            status: 'done',
+            isThinking: false,
+            content: `发送消息失败: 网络错误或服务不可用`,
+            citations: [],
+          }
+        }
+        return msg
+      }))
     }
   }
 
@@ -374,8 +456,13 @@ function App() {
           id: response.data.id,
           name: response.data.name,
           type: response.data.type,
-          size: formatFileSize(response.data.size),
+          size: response.data.size,
           date: formatDate(response.data.createdAt),
+          content: response.data.content || '',
+          source: 'upload',
+          status: 'completed',
+          chunkCount: response.data.chunkCount,
+          tokenCount: response.data.tokenCount,
         }
         setSources([...sources, newSource])
       }
@@ -386,22 +473,14 @@ function App() {
         id: String(Date.now()),
         name: file.name,
         type: extension,
-        size: formatFileSize(file.size),
+        size: file.size,
         date: new Date().toISOString().split('T')[0],
+        content: '',
+        source: 'upload',
+        status: 'completed',
       }
       setSources([...sources, newSource])
     }
-  }
-
-  const getMimeType = (type: string): string => {
-    const mimeTypes: Record<string, string> = {
-      pdf: 'application/pdf',
-      markdown: 'text/markdown',
-      md: 'text/markdown',
-      docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      txt: 'text/plain',
-    }
-    return mimeTypes[type] || 'application/octet-stream'
   }
 
   const handleDeleteSource = async (id: string) => {
@@ -438,7 +517,14 @@ function App() {
     localStorage.removeItem('user')
     setCurrentUser(null)
     setSources([])
-    setMessages(initialMessages)
+    setMessages([])
+    setSelectedConversation(null)
+    setConversations([])
+  }
+
+  const handleUpdateProfile = (user: User) => {
+    setCurrentUser(user)
+    localStorage.setItem('user', JSON.stringify(user))
   }
 
   return (
@@ -452,9 +538,25 @@ function App() {
           {currentUser ? (
             <div className="flex items-center gap-3">
               <span className="text-sm text-gray-600 leading-none">{currentUser.name}</span>
-              <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-purple-500 rounded-full flex items-center justify-center flex-shrink-0">
-                <span className="text-white font-medium text-sm leading-none">{currentUser.name.charAt(0)}</span>
-              </div>
+              <button
+                onClick={() => {
+                  setIsProfileModalOpen(true)
+                }}
+                className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 overflow-hidden border-2 border-primary-100 hover:border-primary-300 transition cursor-pointer"
+                title="点击编辑资料"
+              >
+                {currentUser.avatar ? (
+                  <img
+                    src={`${currentUser.avatar}?t=${Date.now()}`}
+                    alt="Avatar"
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center">
+                    <span className="text-white font-medium text-sm leading-none">{currentUser.name.charAt(0)}</span>
+                  </div>
+                )}
+              </button>
               <button
                 onClick={handleLogout}
                 className="text-sm text-gray-500 hover:text-red-500 transition leading-none"
@@ -479,7 +581,7 @@ function App() {
         </div>
       )}
 
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 flex overflow-hidden app-container">
         <ConversationsPanel
           conversations={conversations}
           selectedConversation={selectedConversation}
@@ -495,7 +597,7 @@ function App() {
         <ChatPanel
           messages={messages}
           onSendMessage={handleSendMessage}
-          selectedSource={selectedSource}
+          sources={sources}
           isLoggedIn={!!currentUser}
           onLoginClick={() => setIsAuthModalOpen(true)}
           conversationId={selectedConversation || ''}
@@ -503,24 +605,41 @@ function App() {
           conversationTitle={conversations.find(c => c.id === selectedConversation)?.title || '对话'}
           conversationModel={conversations.find(c => c.id === selectedConversation)?.modelName || ''}
           onUpdateTitle={handleUpdateConversationTitle}
+          onAddSource={handleAddSource}
         />
 
-        <div className="w-72 bg-white border-l border-gray-200 flex flex-col overflow-hidden">
-          <div className="h-1/2 border-b border-gray-200 overflow-hidden">
-            <SourcesPanel
-              sources={filteredSources}
-              selectedSource={selectedSource}
-              onSelectSource={setSelectedSource}
-              onAddSource={handleAddSource}
-              onDeleteSource={handleDeleteSource}
-              searchQuery={searchQuery}
-              onSearchChange={setSearchQuery}
-              isLoggedIn={!!currentUser}
-              onLoginClick={() => setIsAuthModalOpen(true)}
-            />
-          </div>
-          <div className="h-1/2 overflow-hidden">
-            <StudioPanel tools={studioTools} isLoggedIn={!!currentUser} onLoginClick={() => setIsAuthModalOpen(true)} showSearch />
+        <div
+          className="flex flex-col overflow-hidden"
+          style={{ width: sidebarWidth }}
+        >
+          <div className="flex h-full">
+            <div
+              className={`w-1 bg-gray-200 cursor-col-resize hover:bg-primary-300 transition-colors flex-shrink-0 flex flex-col items-center justify-center group ${isDragging ? 'bg-primary-500' : ''
+                }`}
+              onMouseDown={() => setIsDragging(true)}
+              title="拖动调整宽度"
+            >
+              <div className="w-1 h-12 bg-gray-400 group-hover:bg-primary-500 rounded-full transition-colors" />
+            </div>
+
+            <div className="flex-1 bg-white flex flex-col overflow-hidden">
+              <div className="h-1/2 border-b border-gray-200 overflow-hidden">
+                <SourcesPanel
+                  sources={filteredSources}
+                  selectedSource={selectedSource}
+                  onSelectSource={setSelectedSource}
+                  onAddSource={handleAddSource}
+                  onDeleteSource={handleDeleteSource}
+                  searchQuery={searchQuery}
+                  onSearchChange={setSearchQuery}
+                  isLoggedIn={!!currentUser}
+                  onLoginClick={() => setIsAuthModalOpen(true)}
+                />
+              </div>
+              <div className="h-1/2 overflow-hidden">
+                <StudioPanel tools={studioTools} isLoggedIn={!!currentUser} onLoginClick={() => setIsAuthModalOpen(true)} showSearch />
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -530,6 +649,45 @@ function App() {
         onClose={() => setIsAuthModalOpen(false)}
         onLogin={handleLogin}
       />
+
+      {currentUser && (
+        <ProfileModal
+          isOpen={isProfileModalOpen}
+          onClose={() => setIsProfileModalOpen(false)}
+          currentUser={currentUser}
+          onUpdate={handleUpdateProfile}
+        />
+      )}
+
+      {showSessionExpiredModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm mx-4 overflow-hidden">
+            <div className="bg-gradient-to-r from-orange-400 to-orange-600 px-6 py-8">
+              <div className="text-center">
+                <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <span className="text-3xl">⏰</span>
+                </div>
+                <h2 className="text-2xl font-bold text-white">会话已过期</h2>
+                <p className="text-orange-100 mt-2">您的登录会话已过期，请重新登录</p>
+              </div>
+            </div>
+            <div className="px-6 py-6">
+              <p className="text-gray-600 text-center mb-6">
+                为了保护您的账户安全，长时间未操作后需要重新登录。
+              </p>
+              <button
+                onClick={() => {
+                  setShowSessionExpiredModal(false)
+                  setIsAuthModalOpen(true)
+                }}
+                className="w-full bg-blue-500 hover:bg-blue-600 text-white font-semibold py-3 px-4 rounded-lg transition"
+              >
+                重新登录
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

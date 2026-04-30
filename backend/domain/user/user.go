@@ -11,6 +11,7 @@ type User struct {
 	email        Email
 	passwordHash PasswordHash
 	name         UserName
+	avatarPath   *string
 	createdAt    shared.DateTime
 }
 
@@ -19,6 +20,7 @@ type UserData struct {
 	Email        string
 	PasswordHash string
 	Name         string
+	AvatarPath   *string
 	CreatedAt    string
 }
 
@@ -54,8 +56,19 @@ func UserReconstitute(data UserData) (User, error) {
 		email:        email,
 		passwordHash: PasswordHashFromValue(data.PasswordHash),
 		name:         name,
+		avatarPath:   data.AvatarPath,
 		createdAt:    createdAt,
 	}, nil
+}
+
+func (u User) UpdateName(name UserName) User {
+	u.name = name
+	return u
+}
+
+func (u User) UpdateAvatarPath(avatarPath *string) User {
+	u.avatarPath = avatarPath
+	return u
 }
 
 func (u User) ID() UserId {
@@ -74,6 +87,10 @@ func (u User) CreatedAt() shared.DateTime {
 	return u.createdAt
 }
 
+func (u User) AvatarPath() *string {
+	return u.avatarPath
+}
+
 func (u User) MatchesPassword(password Password) bool {
 	return u.passwordHash.Matches(password)
 }
@@ -84,6 +101,7 @@ func (u User) ToData() UserData {
 		Email:        u.email.Value(),
 		PasswordHash: u.passwordHash.Value(),
 		Name:         u.name.Value(),
+		AvatarPath:   u.avatarPath,
 		CreatedAt:    u.createdAt.String(),
 	}
 }

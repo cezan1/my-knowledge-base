@@ -137,8 +137,9 @@ func (c *ConversationController) SendMessage(ctx *gin.Context) {
 	userID := ctx.GetString("user_id")
 
 	var req struct {
-		ConversationID string `json:"conversation_id"`
-		Content        string `json:"content" binding:"required"`
+		ConversationID string   `json:"conversation_id"`
+		Content        string   `json:"content" binding:"required"`
+		DocumentIDs    []string `json:"document_ids"`
 	}
 
 	if err := ctx.ShouldBindJSON(&req); err != nil {
@@ -150,6 +151,7 @@ func (c *ConversationController) SendMessage(ctx *gin.Context) {
 		UserID:         userID,
 		ConversationID: req.ConversationID,
 		Content:        req.Content,
+		DocumentIDs:    req.DocumentIDs,
 	})
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"success": false, "error": err.Error()})
@@ -169,6 +171,7 @@ func (c *ConversationController) SendMessage(ctx *gin.Context) {
 			"userMessageId":      data.UserMessageID,
 			"assistantMessageId": data.AssistantMessageID,
 			"assistantContent":   data.AssistantContent,
+			"citations":          data.Citations,
 		},
 	})
 }

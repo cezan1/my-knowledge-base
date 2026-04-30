@@ -23,6 +23,7 @@ type ContentExtractor interface {
 }
 
 type FileData struct {
+	UserID   string
 	FileName string
 	Content  []byte
 }

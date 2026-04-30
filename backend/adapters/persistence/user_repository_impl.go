@@ -16,23 +16,34 @@ func NewUserRepositoryImpl(db *sql.DB) *UserRepositoryImpl {
 
 func (r *UserRepositoryImpl) Save(u user.User) error {
 	_, err := r.db.Exec(
-		`INSERT INTO users (id, email, password_hash, name, created_at) VALUES (?, ?, ?, ?, ?)`,
+		`INSERT INTO users (id, email, password_hash, name, avatar_path, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
 		u.ID().Value(),
 		u.Email().Value(),
 		u.ToData().PasswordHash,
 		u.Name().Value(),
+		u.AvatarPath(),
 		u.CreatedAt().String(),
 	)
 	return err
 }
 
+func (r *UserRepositoryImpl) Update(u user.User) error {
+	_, err := r.db.Exec(
+		`UPDATE users SET name = ?, avatar_path = ? WHERE id = ?`,
+		u.Name().Value(),
+		u.AvatarPath(),
+		u.ID().Value(),
+	)
+	return err
+}
+
 func (r *UserRepositoryImpl) FindByID(id user.UserId) (*user.User, error) {
-	row := r.db.QueryRow(`SELECT id, email, password_hash, name, created_at FROM users WHERE id = ?`, id.Value())
+	row := r.db.QueryRow(`SELECT id, email, password_hash, name, avatar_path, created_at FROM users WHERE id = ?`, id.Value())
 	return r.scanUser(row)
 }
 
 func (r *UserRepositoryImpl) FindByEmail(email user.Email) (*user.User, error) {
-	row := r.db.QueryRow(`SELECT id, email, password_hash, name, created_at FROM users WHERE email = ?`, email.Value())
+	row := r.db.QueryRow(`SELECT id, email, password_hash, name, avatar_path, created_at FROM users WHERE email = ?`, email.Value())
 	return r.scanUser(row)
 }
 
@@ -43,6 +54,7 @@ func (r *UserRepositoryImpl) scanUser(row *sql.Row) (*user.User, error) {
 		&data.Email,
 		&data.PasswordHash,
 		&data.Name,
+		&data.AvatarPath,
 		&data.CreatedAt,
 	)
 	if err == sql.ErrNoRows {

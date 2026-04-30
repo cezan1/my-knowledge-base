@@ -1,14 +1,22 @@
 package external
 
 import (
+	"encoding/json"
+	"fmt"
+
 	"knowledge-base/application/conversation"
 	"knowledge-base/domain/document"
+	"knowledge-base/domain/configuration"
 )
 
-type AIServiceImpl struct{}
+type AIServiceImpl struct {
+	configRepo configuration.ConfigurationRepository
+}
 
-func NewAIServiceImpl() *AIServiceImpl {
-	return &AIServiceImpl{}
+func NewAIServiceImpl(configRepo configuration.ConfigurationRepository) *AIServiceImpl {
+	return &AIServiceImpl{
+		configRepo: configRepo,
+	}
 }
 
 func (a *AIServiceImpl) GenerateResponse(query string, history []conversation.MessageHistory, documents []document.Document, modelName string) (conversation.AIResponse, error) {
@@ -31,11 +39,23 @@ func (a *AIServiceImpl) GenerateResponse(query string, history []conversation.Me
 }
 
 func (a *AIServiceImpl) ListModels() ([]string, error) {
-	return []string{
-		"deepseek-v3.2",
-		"qwen3.5-122b-a10b",
-		"qwen3-72b-chat",
-		"qwen3-14b-chat",
-		"qwen3-7b-chat",
-	}, nil
+	if a.configRepo == nil {
+		return []string{}, fmt.Errorf("配置仓库未初始化")
+	}
+	
+	config, err := a.configRepo.Get("ai_models")
+	if err != nil || config == nil {
+		return []string{}, fmt.Errorf("无法获取模型配置，请确认数据库配置")
+	}
+	
+	var models []string
+	if err := json.Unmarshal([]byte(config.Value()), &models); err != nil {
+		return []string{}, fmt.Errorf("模型配置格式错误")
+	}
+	
+	if len(models) == 0 {
+		return []string{}, fmt.Errorf("未配置任何模型，请确认数据库配置")
+	}
+	
+	return models, nil
 }

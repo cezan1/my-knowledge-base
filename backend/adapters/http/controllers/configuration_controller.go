@@ -16,9 +16,16 @@ func NewConfigurationController(configRepo configuration.ConfigurationRepository
 }
 
 func (c *ConfigurationController) GetConfig(ctx *gin.Context) {
-	key := ctx.Param("key")
+	var req struct {
+		Key string `json:"key" binding:"required"`
+	}
 	
-	config, err := c.configRepo.Get(configuration.ConfigurationKey(key))
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"success": false, "error": err.Error()})
+		return
+	}
+	
+	config, err := c.configRepo.Get(configuration.ConfigurationKey(req.Key))
 	if err == configuration.ErrConfigNotFound {
 		ctx.JSON(http.StatusNotFound, gin.H{"success": false, "error": "配置不存在"})
 		return
@@ -39,9 +46,16 @@ func (c *ConfigurationController) GetConfig(ctx *gin.Context) {
 }
 
 func (c *ConfigurationController) GetConfigValue(ctx *gin.Context) {
-	key := ctx.Param("key")
+	var req struct {
+		Key string `json:"key" binding:"required"`
+	}
 	
-	config, err := c.configRepo.Get(configuration.ConfigurationKey(key))
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"success": false, "error": err.Error()})
+		return
+	}
+	
+	config, err := c.configRepo.Get(configuration.ConfigurationKey(req.Key))
 	if err == configuration.ErrConfigNotFound {
 		ctx.JSON(http.StatusNotFound, gin.H{"success": false, "error": "配置不存在"})
 		return
@@ -98,9 +112,16 @@ func (c *ConfigurationController) ListConfigs(ctx *gin.Context) {
 }
 
 func (c *ConfigurationController) DeleteConfig(ctx *gin.Context) {
-	key := ctx.Param("key")
+	var req struct {
+		Key string `json:"key" binding:"required"`
+	}
 	
-	err := c.configRepo.Delete(configuration.ConfigurationKey(key))
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"success": false, "error": err.Error()})
+		return
+	}
+	
+	err := c.configRepo.Delete(configuration.ConfigurationKey(req.Key))
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"success": false, "error": err.Error()})
 		return

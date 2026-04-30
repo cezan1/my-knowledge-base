@@ -1,6 +1,6 @@
 services:
   db:
-    image: mysql:8.0
+    image: mysql:8.0.36
     container_name: knowledge-base-db
     ports:
       - "3306:3306"
@@ -16,7 +16,7 @@ services:
     volumes:
       - db_data:/var/lib/mysql
       - ./database/init.sql:/docker-entrypoint-initdb.d/01_init.sql
-      - ./database/init_charset.sql:/docker-entrypoint-initdb.d/02_charset.sql
+      - ./database/config_init.sql:/docker-entrypoint-initdb.d/02_config_init.sql
     networks:
       - kb-network
     healthcheck:
@@ -64,7 +64,7 @@ services:
       - BAILIAN_API_KEY=your_bailian_api_key_here
       - BAILIAN_ACCESS_KEY_ID=your_aliyun_access_key_id_here
       - BAILIAN_ACCESS_KEY_SECRET=your_aliyun_access_key_secret_here
-      - BAILIAN_MODEL_NAME=deepseek-v3.2
+      - BAILIAN_MODEL_NAME=xxx
     depends_on:
       db:
         condition: service_healthy
@@ -81,7 +81,7 @@ services:
       dockerfile: Dockerfile.frontend
     container_name: knowledge-base-frontend
     ports:
-      - "5173:5173"
+      - "5174:5173"
     depends_on:
       - api
     networks:
@@ -90,7 +90,6 @@ services:
 volumes:
   db_data:
   typesense_data:
-
 
 networks:
   kb-network:
