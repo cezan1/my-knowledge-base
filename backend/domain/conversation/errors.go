@@ -32,3 +32,15 @@ func (e *MessageNotFoundError) Error() string {
 func (e *MessageNotFoundError) ErrorType() string {
 	return "MessageNotFoundError"
 }
+
+type ConversationTitleInvalidError struct {
+	Title string
+}
+
+func (e *ConversationTitleInvalidError) Error() string {
+	return fmt.Sprintf("invalid conversation title: %s", e.Title)
+}
+
+func (e *ConversationTitleInvalidError) ErrorType() string {
+	return "ConversationTitleInvalidError"
+}

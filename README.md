@@ -28,8 +28,17 @@
 ### 🐳 Docker 一键部署（推荐）
 
 ```bash
-cd my-knowledge-base
+cd MoonRabbit
 docker-compose up -d
+```
+
+### 环境配置
+
+复制 `.env.example` 为 `.env` 并配置：
+
+```bash
+cp .env.example .env
+# 编辑 .env 填入您的配置
 ```
 
 访问地址：
@@ -83,7 +92,7 @@ source database/init.sql;
 ## 项目结构
 
 ```
-my-knowledge-base/
+MoonRabbit/
 ├── src/                    # 前端源码
 ├── backend/                # Go 后端
 │   ├── domain/            # DDD 领域层
@@ -93,9 +102,11 @@ my-knowledge-base/
 │   └── Dockerfile
 ├── database/              # 数据库脚本
 ├── docker-compose.yml     # Docker 部署配置
+├── CHANGELOG.md          # 更新日志
+├── LICENSE               # MIT 许可证
 └── README.md
 ```
 
 ## 许可证
 
-MIT License
+MIT License - 详见 [LICENSE](LICENSE) 文件

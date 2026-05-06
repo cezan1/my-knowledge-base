@@ -45,3 +45,33 @@ func (e *FileTooLargeError) Error() string {
 func (e *FileTooLargeError) ErrorType() string {
 	return "FileTooLargeError"
 }
+
+type InvalidDocumentNameError struct{}
+
+func (e *InvalidDocumentNameError) Error() string {
+	return "document name cannot be empty"
+}
+
+func (e *InvalidDocumentNameError) ErrorType() string {
+	return "InvalidDocumentNameError"
+}
+
+type InvalidFilePathError struct{}
+
+func (e *InvalidFilePathError) Error() string {
+	return "file path cannot be empty"
+}
+
+func (e *InvalidFilePathError) ErrorType() string {
+	return "InvalidFilePathError"
+}
+
+type InvalidFileSizeError struct{}
+
+func (e *InvalidFileSizeError) Error() string {
+	return "file size must be positive"
+}
+
+func (e *InvalidFileSizeError) ErrorType() string {
+	return "InvalidFileSizeError"
+}

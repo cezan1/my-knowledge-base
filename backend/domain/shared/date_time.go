@@ -17,15 +17,23 @@ func DateTimeFromTime(t time.Time) DateTime {
 }
 
 func DateTimeFromString(s string) (DateTime, error) {
-	t, err := time.Parse(time.RFC3339, s)
-	if err != nil {
-		return DateTime{}, err
+	formats := []string{
+		time.RFC3339,
+		"2006-01-02 15:04:05",
+		"2006-01-02",
 	}
-	return DateTime{t: t}, nil
+	
+	for _, format := range formats {
+		t, err := time.Parse(format, s)
+		if err == nil {
+			return DateTime{t: t}, nil
+		}
+	}
+	return DateTime{}, &time.ParseError{Layout: s, Value: s, Message: "cannot parse datetime"}
 }
 
 func (d DateTime) String() string {
-	return d.t.Format(time.RFC3339)
+	return d.t.Format("2006-01-02 15:04:05")
 }
 
 func (d DateTime) Time() time.Time {

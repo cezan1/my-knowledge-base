@@ -12,7 +12,7 @@ type FileSize struct {
 }
 
 func FileSizeFromValue(value int64) (FileSize, error) {
-	if value <= 0 {
+	if value < 0 {
 		return FileSize{}, ErrInvalidFileSize
 	}
 	return FileSize{value: value}, nil

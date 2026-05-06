@@ -14,6 +14,8 @@ type LoginUserResult struct {
 	Token  string
 	UserID string
 	Email  string
+	Name   string
+	Avatar string
 }
 
 type LoginUserUseCase struct {
@@ -57,9 +59,16 @@ func (uc *LoginUserUseCase) Execute(cmd LoginUserCommand) (shared.Result[LoginUs
 		return shared.Err[LoginUserResult, user.UserError](&user.InvalidCredentialsError{}), err
 	}
 
+	var avatar string
+	if foundUser.AvatarPath() != nil {
+		avatar = *foundUser.AvatarPath()
+	}
+
 	return shared.Ok[LoginUserResult, user.UserError](LoginUserResult{
 		Token:  token,
 		UserID: foundUser.ID().Value(),
 		Email:  foundUser.Email().Value(),
+		Name:   foundUser.Name().Value(),
+		Avatar: avatar,
 	}), nil
 }

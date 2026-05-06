@@ -10,13 +10,13 @@ type GetDocumentCommand struct {
 }
 
 type GetDocumentResult struct {
-	ID        string
-	Name      string
-	Type      string
-	Size      string
-	Path      string
-	Content   string
-	CreatedAt string
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Type      string `json:"type"`
+	Size      int64  `json:"size"`
+	Path      string `json:"path"`
+	Content   string `json:"content"`
+	CreatedAt string `json:"createdAt"`
 }
 
 type GetDocumentUseCase struct {
@@ -43,7 +43,7 @@ func (uc *GetDocumentUseCase) Execute(cmd GetDocumentCommand) (shared.Result[Get
 		ID:        doc.ID().Value(),
 		Name:      doc.Name().Value(),
 		Type:      doc.Type().Value(),
-		Size:      doc.Size().String(),
+		Size:      doc.Size().Value(),
 		Path:      doc.Path().Value(),
 		Content:   doc.Content().Value(),
 		CreatedAt: doc.CreatedAt().String(),

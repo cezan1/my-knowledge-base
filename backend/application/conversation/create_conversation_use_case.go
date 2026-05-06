@@ -7,13 +7,15 @@ import (
 )
 
 type CreateConversationCommand struct {
-	UserID string
-	Title  string
+	UserID    string
+	Title     string
+	ModelName string
 }
 
 type CreateConversationResult struct {
 	ConversationID string
 	Title          string
+	ModelName      string
 }
 
 type CreateConversationUseCase struct {
@@ -35,6 +37,7 @@ func (uc *CreateConversationUseCase) Execute(cmd CreateConversationCommand) (sha
 	newConversation := conversation.ConversationCreate(
 		user.UserIdFromValue(cmd.UserID),
 		title,
+		cmd.ModelName,
 	)
 
 	err = uc.conversationRepository.Save(newConversation)
@@ -45,5 +48,6 @@ func (uc *CreateConversationUseCase) Execute(cmd CreateConversationCommand) (sha
 	return shared.Ok[CreateConversationResult, conversation.ConversationError](CreateConversationResult{
 		ConversationID: newConversation.ID().Value(),
 		Title:          newConversation.Title().Value(),
+		ModelName:      newConversation.ModelName(),
 	}), nil
 }

@@ -15,12 +15,15 @@ type GetDocumentsResult struct {
 }
 
 type DocumentDTO struct {
-	ID        string
-	Name      string
-	Type      string
-	Size      string
-	Path      string
-	CreatedAt string
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Type       string `json:"type"`
+	Size       int64  `json:"size"`
+	Path       string `json:"path"`
+	Content    string `json:"content"`
+	CreatedAt  string `json:"createdAt"`
+	ChunkCount int    `json:"chunkCount"`
+	TokenCount int    `json:"tokenCount"`
 }
 
 type GetDocumentsUseCase struct {
@@ -41,13 +44,20 @@ func (uc *GetDocumentsUseCase) Execute(cmd GetDocumentsCommand) (shared.Result[G
 
 	dtoList := make([]DocumentDTO, len(docs))
 	for i, doc := range docs {
+		content := doc.Content().Value()
+		chunkCount := calculateChunkCount(content)
+		tokenCount := calculateTokenCount(content)
+		
 		dtoList[i] = DocumentDTO{
-			ID:        doc.ID().Value(),
-			Name:      doc.Name().Value(),
-			Type:      doc.Type().Value(),
-			Size:      doc.Size().String(),
-			Path:      doc.Path().Value(),
-			CreatedAt: doc.CreatedAt().String(),
+			ID:         doc.ID().Value(),
+			Name:       doc.Name().Value(),
+			Type:       doc.Type().Value(),
+			Size:       doc.Size().Value(),
+			Path:       doc.Path().Value(),
+			Content:    content,
+			CreatedAt:  doc.CreatedAt().String(),
+			ChunkCount: chunkCount,
+			TokenCount: tokenCount,
 		}
 	}
 

@@ -7,29 +7,63 @@ import (
 )
 
 type UploadDocumentCommand struct {
-	UserID    string
-	FileName  string
-	FileType  string
-	FileSize  int64
-	FilePath  string
-	Content   string
+	UserID   string
+	FileName string
+	FileType string
+	FileSize int64
+	FilePath string
+	Content  string
+	Source   string
 }
 
 type UploadDocumentResult struct {
-	DocumentID string
-	Name       string
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Type       string `json:"type"`
+	Size       int64  `json:"size"`
+	Path       string `json:"path"`
+	Content    string `json:"content"`
+	CreatedAt  string `json:"createdAt"`
+	ChunkCount int    `json:"chunkCount"`
+	TokenCount int    `json:"tokenCount"`
 }
 
 type UploadDocumentUseCase struct {
 	documentRepository DocumentRepository
+	fileStorage        FileStorage
+	contentExtractor   ContentExtractor
 	eventPublisher     shared.DomainEventPublisher
 }
 
-func NewUploadDocumentUseCase(documentRepository DocumentRepository, eventPublisher shared.DomainEventPublisher) *UploadDocumentUseCase {
+func NewUploadDocumentUseCase(
+	documentRepository DocumentRepository,
+	fileStorage FileStorage,
+	contentExtractor ContentExtractor,
+	eventPublisher shared.DomainEventPublisher,
+) *UploadDocumentUseCase {
 	return &UploadDocumentUseCase{
 		documentRepository: documentRepository,
+		fileStorage:        fileStorage,
+		contentExtractor:   contentExtractor,
 		eventPublisher:     eventPublisher,
 	}
+}
+
+func calculateChunkCount(content string) int {
+	chunkSize := 500
+	length := len(content)
+	if length == 0 {
+		return 0
+	}
+	chunks := length / chunkSize
+	if length%chunkSize != 0 {
+		chunks++
+	}
+	return chunks
+}
+
+func calculateTokenCount(content string) int {
+	return len(content) / 4
 }
 
 func (uc *UploadDocumentUseCase) Execute(cmd UploadDocumentCommand) (shared.Result[UploadDocumentResult, document.DocumentError], error) {
@@ -40,18 +74,20 @@ func (uc *UploadDocumentUseCase) Execute(cmd UploadDocumentCommand) (shared.Resu
 
 	name, err := document.DocumentNameFromValue(cmd.FileName)
 	if err != nil {
-		return shared.Err[UploadDocumentResult, document.DocumentError](&document.DocumentNotFoundError{}), err
+		return shared.Err[UploadDocumentResult, document.DocumentError](&document.InvalidDocumentNameError{}), err
 	}
 
 	size, err := document.FileSizeFromValue(cmd.FileSize)
 	if err != nil {
-		return shared.Err[UploadDocumentResult, document.DocumentError](&document.FileTooLargeError{}), err
+		return shared.Err[UploadDocumentResult, document.DocumentError](&document.InvalidFileSizeError{}), err
 	}
 
 	path, err := document.FilePathFromValue(cmd.FilePath)
 	if err != nil {
-		return shared.Err[UploadDocumentResult, document.DocumentError](&document.DocumentNotFoundError{}), err
+		return shared.Err[UploadDocumentResult, document.DocumentError](&document.InvalidFilePathError{}), err
 	}
+
+	source := document.DocumentSourceFromValueOrDefault(cmd.Source)
 
 	newDoc := document.DocumentCreate(
 		user.UserIdFromValue(cmd.UserID),
@@ -60,6 +96,7 @@ func (uc *UploadDocumentUseCase) Execute(cmd UploadDocumentCommand) (shared.Resu
 		size,
 		path,
 		document.DocumentContentFromValue(cmd.Content),
+		source,
 	)
 
 	err = uc.documentRepository.Save(newDoc)
@@ -67,8 +104,18 @@ func (uc *UploadDocumentUseCase) Execute(cmd UploadDocumentCommand) (shared.Resu
 		return shared.Err[UploadDocumentResult, document.DocumentError](&document.DocumentNotFoundError{}), err
 	}
 
+	chunkCount := calculateChunkCount(cmd.Content)
+	tokenCount := calculateTokenCount(cmd.Content)
+
 	return shared.Ok[UploadDocumentResult, document.DocumentError](UploadDocumentResult{
-		DocumentID: newDoc.ID().Value(),
+		ID:         newDoc.ID().Value(),
 		Name:       newDoc.Name().Value(),
+		Type:       newDoc.Type().Value(),
+		Size:       newDoc.Size().Value(),
+		Path:       newDoc.Path().Value(),
+		Content:    newDoc.Content().Value(),
+		CreatedAt:  newDoc.CreatedAt().String(),
+		ChunkCount: chunkCount,
+		TokenCount: tokenCount,
 	}), nil
 }

@@ -7,6 +7,10 @@ type DomainEvent interface {
 	EventType() string
 }
 
+type DomainEventPublisher interface {
+	Publish(event DomainEvent) error
+}
+
 type BaseDomainEvent struct {
 	occurredAt time.Time
 	eventType  string

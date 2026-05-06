@@ -10,18 +10,18 @@ type GetConversationCommand struct {
 }
 
 type GetConversationResult struct {
-	ID        string
-	Title     string
-	CreatedAt string
-	Messages  []MessageDTO
+	ID        string      `json:"id"`
+	Title     string      `json:"title"`
+	CreatedAt string      `json:"createdAt"`
+	Messages  []MessageDTO `json:"messages"`
 }
 
 type MessageDTO struct {
-	ID        string
-	Role      string
-	Content   string
-	Citations []string
-	CreatedAt string
+	ID        string   `json:"id"`
+	Role      string   `json:"role"`
+	Content   string   `json:"content"`
+	Citations []string `json:"citations"`
+	CreatedAt string   `json:"createdAt"`
 }
 
 type GetConversationUseCase struct {

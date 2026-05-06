@@ -1,8 +1,11 @@
 package conversation
 
 import (
+	"fmt"
+
+	"knowledge-base/application/document"
+	domainDoc "knowledge-base/domain/document"
 	"knowledge-base/domain/conversation"
-	"knowledge-base/domain/document"
 	"knowledge-base/domain/shared"
 	"knowledge-base/domain/user"
 )
@@ -11,6 +14,7 @@ type SendMessageCommand struct {
 	UserID          string
 	ConversationID  string
 	Content         string
+	DocumentIDs     []string
 }
 
 type SendMessageResult struct {
@@ -18,6 +22,7 @@ type SendMessageResult struct {
 	UserMessageID       string
 	AssistantMessageID  string
 	AssistantContent    string
+	Citations           []string
 }
 
 type SendMessageUseCase struct {
@@ -55,6 +60,7 @@ func (uc *SendMessageUseCase) Execute(cmd SendMessageCommand) (shared.Result[Sen
 		newConv := conversation.ConversationCreate(
 			user.UserIdFromValue(cmd.UserID),
 			title,
+			"",
 		)
 		err = uc.conversationRepository.Save(newConv)
 		if err != nil {
@@ -68,25 +74,48 @@ func (uc *SendMessageUseCase) Execute(cmd SendMessageCommand) (shared.Result[Sen
 		return shared.Err[SendMessageResult, conversation.ConversationError](&conversation.ConversationNotFoundError{}), err
 	}
 
-	userMessage := conv.AddMessage(conversation.MessageRoleUser, userContent, []conversation.Citation{})
+	userMessage := conv.AddMessage(conversation.MessageRoleUser, userContent, []conversation.Citation{}, "")
 	err = uc.messageRepository.Save(userMessage)
 	if err != nil {
 		return shared.Err[SendMessageResult, conversation.ConversationError](&conversation.ConversationNotFoundError{}), err
 	}
 
-	docs, err := uc.documentRepository.FindByUserID(user.UserIdFromValue(cmd.UserID))
+	var docs []domainDoc.Document
+	if len(cmd.DocumentIDs) > 0 {
+		for _, docID := range cmd.DocumentIDs {
+			doc, err := uc.documentRepository.FindByID(domainDoc.DocumentIdFromValue(docID))
+			if err != nil {
+				return shared.Err[SendMessageResult, conversation.ConversationError](&conversation.ConversationNotFoundError{}), err
+			}
+			if doc != nil {
+				docs = append(docs, *doc)
+			}
+		}
+	}
+	// 如果没有指定文档ID，不自动使用所有文档，避免答非所问
+
+	history, err := uc.messageRepository.FindByConversationID(conv.ID())
 	if err != nil {
 		return shared.Err[SendMessageResult, conversation.ConversationError](&conversation.ConversationNotFoundError{}), err
 	}
 
-	aiResponse, err := uc.aiService.GenerateResponse(cmd.Content, docs)
+	var messageHistory []MessageHistory
+	for _, msg := range history {
+		messageHistory = append(messageHistory, MessageHistory{
+			Role:    msg.Role().Value(),
+			Content: msg.Content().Value(),
+		})
+	}
+
+	fmt.Printf("[DEBUG] SendMessageUseCase - 调用AI服务, 模型名称: %s, 文档数量: %d\n", conv.ModelName(), len(docs))
+	aiResponse, err := uc.aiService.GenerateResponse(cmd.Content, messageHistory, docs, conv.ModelName())
 	if err != nil {
 		return shared.Err[SendMessageResult, conversation.ConversationError](&conversation.ConversationNotFoundError{}), err
 	}
 
 	assistantContent, _ := conversation.MessageContentFromValue(aiResponse.Content)
 	citations := conversation.CitationsFromValues(aiResponse.Citations)
-	assistantMessage := conv.AddMessage(conversation.MessageRoleAssistant, assistantContent, citations)
+	assistantMessage := conv.AddMessage(conversation.MessageRoleAssistant, assistantContent, citations, aiResponse.UseModel)
 	err = uc.messageRepository.Save(assistantMessage)
 	if err != nil {
 		return shared.Err[SendMessageResult, conversation.ConversationError](&conversation.ConversationNotFoundError{}), err
@@ -97,5 +126,6 @@ func (uc *SendMessageUseCase) Execute(cmd SendMessageCommand) (shared.Result[Sen
 		UserMessageID:       userMessage.ID().Value(),
 		AssistantMessageID:  assistantMessage.ID().Value(),
 		AssistantContent:    assistantMessage.Content().Value(),
+		Citations:           aiResponse.Citations,
 	}), nil
 }

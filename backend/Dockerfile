@@ -1,6 +1,10 @@
-FROM golang:1.24.2-alpine AS builder
+FROM golang:1.24.2
 
 WORKDIR /app
+
+ENV GOPROXY=https://goproxy.cn,direct
+ENV LANG=C.UTF-8
+ENV LC_ALL=C.UTF-8
 
 COPY go.mod go.sum ./
 RUN go mod download
@@ -8,15 +12,6 @@ RUN go mod download
 COPY . .
 
 RUN go build -o main .
-
-FROM alpine:latest
-
-WORKDIR /app
-
-COPY --from=builder /app/main .
-COPY .env .
-
-RUN mkdir -p /app/uploads
 
 EXPOSE 8080
 
