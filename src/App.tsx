@@ -531,8 +531,8 @@ function App() {
     <div className="h-screen flex flex-col bg-gray-50">
       <header className="h-14 bg-white border-b border-gray-200 flex items-center px-4 justify-between shadow-sm">
         <div className="flex items-center gap-3">
-          <img src="/mkb_logo.png" alt="Logo" className="w-8 h-8 rounded-lg object-contain" />
-          <h1 className="text-lg font-semibold text-gray-800">MY KNOWLEDGE BASE</h1>
+          <img src="/moonrabbit.png" alt="MoonRabbit Logo" className="w-12 h-12 rounded-lg object-contain" />
+          <h1 className="text-lg font-semibold text-gray-800">MOON RABBIT</h1>
         </div>
         <div className="flex items-center gap-4">
           {currentUser ? (

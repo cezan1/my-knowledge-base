@@ -173,9 +173,9 @@ function ChatPanel({ messages, onSendMessage, sources, isLoggedIn, onLoginClick,
                   </div>
                 ) : (
                   <img
-                    src="/assistant.png?v=3.0"
+                    src="/assistant.png"
                     alt="AI"
-                    className="w-16 h-16 rounded-full flex-shrink-0 object-cover"
+                    className="w-20 h-20 rounded-full flex-shrink-0 object-cover"
                   />
                 )}
                 <div
@@ -362,9 +362,9 @@ function ChatPanel({ messages, onSendMessage, sources, isLoggedIn, onLoginClick,
         <div className="flex-1 flex flex-col items-center justify-center">
           <div className="text-center py-8">
             <img
-              src="/rabbit_assistant.png"
+              src="/assistant.png"
               alt="AI Assistant"
-              className="w-24 h-24 mx-auto mb-4 rounded-full"
+              className="w-20 h-20 mx-auto mb-4 rounded-full"
             />
             <p className="text-gray-500 mb-4">请登录以开始对话</p>
             <button

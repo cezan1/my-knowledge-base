@@ -28,7 +28,7 @@
 ### 🐳 Docker 一键部署（推荐）
 
 ```bash
-cd my-knowledge-base
+cd MoonRabbit
 docker-compose up -d
 ```
 
@@ -92,7 +92,7 @@ source database/init.sql;
 ## 项目结构
 
 ```
-my-knowledge-base/
+MoonRabbit/
 ├── src/                    # 前端源码
 ├── backend/                # Go 后端
 │   ├── domain/            # DDD 领域层
