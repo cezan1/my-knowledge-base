@@ -1,0 +1,95 @@
+# 排除配置初始化文件（包含敏感信息）
+database/config_init.sql
+
+# Node.js dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+
+# Vite cache
+.vite/
+
+# Go vendor
+vendor/
+
+# Go build output
+*.exe
+*.dll
+*.so
+*.dylib
+app.exe
+kb.exe
+knowledge-base.exe
+
+# Test binary
+*.test
+
+# Output of the go coverage tool
+*.out
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Environment variables
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Docker
+docker-compose.override.yml
+
+# OS files
+.DS_Store
+Thumbs.db
+ehthumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+*.orig
+
+# Temporary files
+*.tmp
+*.temp
+tmp/
+temp/
+
+# Uploads
+backend/uploads/
+
+# Encoding test files
+encoding_test.txt
+test_upload.txt
+test_utf8.txt
+
+# Query files
+query
+
+# Start script (Windows)
+start
+
+# Golang related docs
+backend/test_file/
+
+# Trae
+.trae/
+.trae_spec/
+
+# Docker build artifacts
+*.tar
+*.tar.gz
+*.tgz
+api.tar
+frontend.tar
+moonrabbit_full.tar
